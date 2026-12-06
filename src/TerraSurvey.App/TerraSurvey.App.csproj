@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>TerraSurvey</AssemblyName>
+    <RootNamespace>TerraSurvey.App</RootNamespace>
+    <Version>1.0.0</Version>
+    <Product>TerraSurvey</Product>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <ServerGarbageCollection>false</ServerGarbageCollection>
+    <ConcurrentGarbageCollection>true</ConcurrentGarbageCollection>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\TerraSurvey.Core\TerraSurvey.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- copy the web UI next to the binaries so that build output and publish output both run as-is -->
+    <Content Update="wwwroot\**" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

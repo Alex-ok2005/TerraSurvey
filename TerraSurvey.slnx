@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/TerraSurvey.App/TerraSurvey.App.csproj" />
+    <Project Path="src/TerraSurvey.Core/TerraSurvey.Core.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/TerraSurvey.Tests/TerraSurvey.Tests.csproj" />
+  </Folder>
+</Solution>

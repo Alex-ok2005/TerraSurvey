@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TerraSurvey — поверхности, объёмы и облака точек</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M2 26 L11 12 L16 19 L21 9 L30 26 Z' fill='%23e0a53b'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="css/app.css">
+  <script type="importmap">
+    { "imports": { "three": "./vendor/three/three.module.js", "three/addons/": "./vendor/three/addons/" } }
+  </script>
+</head>
+<body>
+  <header class="menubar">
+    <div class="brand"><svg viewBox="0 0 32 32" width="20" height="20"><path d="M2 26 L11 12 L16 19 L21 9 L30 26 Z" fill="#e0a53b"/></svg>TerraSurvey</div>
+    <nav id="menus"></nav>
+    <div class="project-name" id="projectName"></div>
+  </header>
+
+  <div class="toolbar" id="toolbar">
+    <div class="tb-group">
+      <button data-view="iso" title="Изометрия (1)">3D</button>
+      <button data-view="top" title="Вид сверху (2)">Сверху</button>
+      <button data-view="front" title="Вид спереди (3)">Спереди</button>
+      <button data-view="right" title="Вид справа (4)">Справа</button>
+      <button id="btnOrtho" title="Ортографическая проекция (O)">Орто</button>
+      <button id="btnFit" title="Показать всё (F)">⤢ Всё</button>
+    </div>
+    <div class="tb-group">
+      <label title="Цветовой режим точек">Точки
+        <select id="colorMode">
+          <option value="rgb">RGB</option>
+          <option value="elevation">Высота</option>
+          <option value="intensity">Интенсивность</option>
+          <option value="classification">Классификация</option>
+          <option value="returns">Номер отражения</option>
+          <option value="uniform">По группе</option>
+          <option value="deviation">Отклонение от поверхности</option>
+        </select>
+      </label>
+      <label title="Размер точек">⬤ <input type="range" id="pointSize" min="1" max="10" step="0.5" value="2"></label>
+    </div>
+    <div class="tb-group">
+      <label title="Стиль поверхностей">Пов.
+        <select id="surfaceStyle">
+          <option value="elevation">По высоте</option>
+          <option value="solid">Однотонно</option>
+          <option value="transparent">Прозрачно</option>
+        </select>
+      </label>
+      <button id="btnWire" title="Каркас TIN (W)">Каркас</button>
+    </div>
+    <div class="tb-group">
+      <button id="btnClipToggle" title="Включить/выключить обрезку (C)">✂ Обрезка</button>
+      <button id="btnClipReset" title="Сбросить обрезку (R)">Сброс</button>
+    </div>
+    <div class="tb-group">
+      <button id="btnLasso" class="tool" title="Выделить точки лассо (L)">◌ Лассо</button>
+      <button id="btnDraw" class="tool" title="Нарисовать полигон / границу (P)">⬠ Полигон</button>
+      <button id="btnPick" class="tool" title="Координаты точки (I)">⌖ Точка</button>
+    </div>
+  </div>
+
+  <main>
+    <aside class="left" id="tree"></aside>
+    <section class="viewport" id="viewport">
+      <canvas id="overlay" class="overlay"></canvas>
+      <div class="compass" id="compass" title="Север"><div class="needle"></div><span>С</span></div>
+      <div class="legend hidden" id="legend"></div>
+      <div class="hint hidden" id="hint"></div>
+      <div class="busy hidden" id="busy"><div class="spinner"></div><span id="busyText">Выполняется…</span></div>
+      <div class="dropzone hidden" id="dropzone">Отпустите файлы для импорта</div>
+    </section>
+    <aside class="right" id="panel"></aside>
+  </main>
+
+  <footer class="statusbar">
+    <span id="stCoords">X — Y — Z —</span>
+    <span id="stInfo"></span>
+    <span id="stMsg" class="msg"></span>
+  </footer>
+
+  <div class="modal hidden" id="modal"><div class="modal-box" id="modalBox"></div></div>
+  <input type="file" id="fileInput" multiple hidden accept=".las,.laz,.xyz,.txt,.csv,.pts,.ply,.obj,.xml,.landxml">
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
