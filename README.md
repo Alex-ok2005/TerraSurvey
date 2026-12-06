@@ -8,7 +8,9 @@ Three.js (WebGL) and served by an embedded Kestrel server. The application start
 the browser window by itself. The interface is bilingual — **English and Russian**, switched with the EN / RU buttons
 in the top-right corner (the choice is remembered).
 
-![Demo project](docs/screenshots/demo.png)
+![Demo project](docs/screenshots/demo-en.png)
+
+![Cut/fill map](docs/screenshots/cutfill-en.png)
 
 ## Features
 
