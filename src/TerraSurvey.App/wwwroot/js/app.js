@@ -1,5 +1,8 @@
 // TerraSurvey UI
 import { Viewer, CLASS_COLORS, cutFillColor, CUTFILL_STEPS } from './viewer.js';
+import { t, tr, lang, setLang, loadLang, locale, translateStatic, LANGS } from './i18n.js';
+
+await loadLang();
 
 const $ = id => document.getElementById(id);
 function h(tag, attrs = {}, ...children) {
@@ -10,25 +13,28 @@ function h(tag, attrs = {}, ...children) {
     else if (k === 'class') el.className = v;
     else if (k === 'style' && typeof v === 'object') Object.assign(el.style, v);
     else if (k === 'value') el.value = v;
+    else if (k === 'title' || k === 'placeholder') el.setAttribute(k, tr(String(v)));
     else if (k === 'checked') el.checked = !!v;
     else el.setAttribute(k, v === true ? '' : v);
   }
   for (const c of children.flat(Infinity)) {
     if (c === null || c === undefined || c === false) continue;
-    el.append(c instanceof Node ? c : document.createTextNode(String(c)));
+    el.append(c instanceof Node ? c : document.createTextNode(tr(String(c))));
   }
   return el;
 }
-const fmt = (v, d = 2) => (v === null || v === undefined || Number.isNaN(v)) ? '—' : Number(v).toLocaleString('ru-RU', { minimumFractionDigits: d, maximumFractionDigits: d });
-const fmtInt = v => Number(v).toLocaleString('ru-RU');
+const fmt = (v, d = 2) => (v === null || v === undefined || Number.isNaN(v)) ? '—' : Number(v).toLocaleString(locale(), { minimumFractionDigits: d, maximumFractionDigits: d });
+const fmtInt = v => Number(v).toLocaleString(locale());
 
 // ------------------------------------------------------------------ API
 const api = {
   async req(method, url, body) {
-    const r = await fetch(url, { method, headers: body ? { 'Content-Type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined });
+    const headers = { 'X-Lang': lang() };
+    if (body) headers['Content-Type'] = 'application/json';
+    const r = await fetch(url, { method, headers, body: body ? JSON.stringify(body) : undefined });
     const txt = await r.text();
     const data = txt ? JSON.parse(txt) : null;
-    if (!r.ok) throw new Error(data?.error || `Ошибка ${r.status}`);
+    if (!r.ok) throw new Error(tr(data?.error) || t('Ошибка {0}', r.status));
     return data;
   },
   get: url => api.req('GET', url),
@@ -39,12 +45,12 @@ const api = {
     const fd = new FormData();
     for (const f of files) fd.append('files', f, f.name);
     for (const [k, v] of Object.entries(opts)) fd.append(k, String(v));
-    const r = await fetch('/api/import', { method: 'POST', body: fd });
+    const r = await fetch('/api/import', { method: 'POST', body: fd, headers: { 'X-Lang': lang() } });
     const data = await r.json();
-    if (!r.ok) throw new Error(data?.error || 'Ошибка импорта');
+    if (!r.ok) throw new Error(tr(data?.error) || t('Ошибка импорта'));
     return data;
   },
-  download(url) { const a = h('a', { href: url, download: '' }); document.body.append(a); a.click(); a.remove(); }
+  download(url) { url += (url.includes('?') ? '&' : '?') + 'lang=' + lang(); const a = h('a', { href: url, download: '' }); document.body.append(a); a.click(); a.remove(); }
 };
 
 // ------------------------------------------------------------------ state
@@ -71,7 +77,7 @@ const KIND_SHORT = { Tin: 'TIN', Mesh3D: '3D-модель', Interpolated: 'IDW',
 const EDIT_NAMES = { Trim: 'Обрезка по границе', Cutout: 'Вырезка объекта', CutoutAndFill: 'Вырезка с заполнением', DeleteInside: 'Удаление в полигоне', DeleteLongEdges: 'Удаление длинных рёбер', FillHoles: 'Заполнение пустот' };
 
 const viewer = new Viewer($('viewport'));
-window.terra = { viewer, S, api };
+window.terra = { viewer, S, api, openTool: (n) => openTool(n), select: (kind, id) => select(kind, id) };
 
 // ------------------------------------------------------------------ helpers
 const origin = () => S.project?.origin || [0, 0, 0];
@@ -86,14 +92,14 @@ const findSurface = id => surfaces().find(s => s.id === id);
 
 function msg(text, kind = '') {
   const el = $('stMsg');
-  el.textContent = text;
+  el.textContent = tr(text);
   el.className = 'msg ' + kind;
 }
 
 let busyDepth = 0;
 async function run(text, fn) {
   busyDepth++;
-  $('busyText').textContent = text;
+  $('busyText').textContent = tr(text);
   $('busy').classList.remove('hidden');
   try {
     const r = await fn();
@@ -139,7 +145,7 @@ async function confirmBox(title, text) {
 async function refresh(project) {
   if (!project) project = await api.get('/api/project');
   S.project = project;
-  $('projectName').textContent = project.name + (project.hasOrigin ? `  ·  начало: ${fmt(project.origin[0], 0)}, ${fmt(project.origin[1], 0)}, ${fmt(project.origin[2], 0)}` : '');
+  $('projectName').textContent = tr(project.name) + (project.hasOrigin ? t('  ·  начало: {0}, {1}, {2}', fmt(project.origin[0], 0), fmt(project.origin[1], 0), fmt(project.origin[2], 0)) : '');
   if (project.bounds) viewer.bounds = project.bounds;
 
   // clouds
@@ -202,7 +208,7 @@ async function refresh(project) {
 function updateInfo() {
   const pts = groups().reduce((a, g) => a + g.count, 0);
   const tris = surfaces().reduce((a, s) => a + s.triangles, 0);
-  $('stInfo').textContent = `Точек: ${fmtInt(pts)} · Треугольников: ${fmtInt(tris)}`;
+  $('stInfo').textContent = t('Точек: {0} · Треугольников: {1}', fmtInt(pts), fmtInt(tris));
 }
 
 async function loadContours(surfaceId, interval, major, labels = true) {
@@ -284,15 +290,15 @@ const rgb = c => `rgb(${Math.round(c[0] * 255)},${Math.round(c[1] * 255)},${Math
 
 // ------------------------------------------------------------------ tree
 function renderTree() {
-  const t = $('tree');
-  t.innerHTML = '';
+  const root = $('tree');
+  root.innerHTML = '';
   const section = (title, items, render, addAction) => {
     const sec = h('div', { class: 'tree-section' },
       h('div', { class: 'tree-head' }, h('span', {}, title, ' ', h('span', { class: 'count' }, `(${items.length})`)),
         addAction ? h('button', { title: addAction.title, onclick: addAction.fn }, addAction.label) : null));
     if (!items.length) sec.append(h('div', { class: 'tree-empty' }, 'пусто'));
     for (const it of items) sec.append(render(it));
-    t.append(sec);
+    root.append(sec);
   };
   const item = (type, obj, swatch, meta) => h('div', {
     class: 'tree-item' + (S.selected?.id === obj.id ? ' selected' : ''),
@@ -305,13 +311,13 @@ function renderTree() {
     h('span', { class: 'meta' }, meta));
   section('Облака точек', groups(), g => item('cloud', g, S.groupColors[g.id], fmtCompact(g.count) + (g.selected ? ` · ✓${fmtCompact(g.selected)}` : '')),
     { label: '+ импорт', title: 'Импорт файлов', fn: () => importDialog() });
-  section('Поверхности', surfaces(), s => item('surface', s, null, KIND_SHORT[s.kind] + ' · ' + fmtCompact(s.triangles)),
+  section('Поверхности', surfaces(), s => item('surface', s, null, t('{0} · {1}', KIND_SHORT[s.kind], fmtCompact(s.triangles))),
     { label: '+ создать', title: 'Создать поверхность', fn: () => openTool('createSurface') });
   section('Полилинии и границы', polylines(), p => item('polyline', p, '#ffd23f', `${p.points.length} верш.`),
     { label: '+ рисовать', title: 'Нарисовать полигон', fn: () => setMode('draw') });
   section('Карты', maps(), m => item('map', m, m.kind === 'compare' ? '#82b1ff' : '#ff8a80', m.kind === 'compare' ? 'сравн.' : 'выем./нас.'), null);
 }
-const fmtCompact = n => n >= 1e6 ? (n / 1e6).toFixed(1) + ' млн' : n >= 1e3 ? Math.round(n / 1e3) + ' тыс' : String(n);
+const fmtCompact = n => n >= 1e6 ? t('{0} млн', (n / 1e6).toLocaleString(locale(), { maximumFractionDigits: 1 })) : n >= 1e3 ? t('{0} тыс', Math.round(n / 1e3)) : String(n);
 
 function select(type, id) {
   S.selected = { type, id };
@@ -415,8 +421,8 @@ TOOLS.properties = () => {
         h('span', {}, 'Тип'), h('span', {}, KIND_NAMES[sf.kind]),
         h('span', {}, 'Треугольников'), h('span', {}, fmtInt(sf.triangles)),
         h('span', {}, 'Вершин'), h('span', {}, fmtInt(sf.vertices)),
-        h('span', {}, 'Площадь в плане'), h('span', {}, fmt(sf.area2D) + ' м²'),
-        h('span', {}, 'Площадь поверхности'), h('span', {}, fmt(sf.area3D) + ' м²'),
+        h('span', {}, 'Площадь в плане'), h('span', {}, t('{0} м²', fmt(sf.area2D))),
+        h('span', {}, 'Площадь поверхности'), h('span', {}, t('{0} м²', fmt(sf.area3D))),
         h('span', {}, 'Отметки'), h('span', {}, `${fmt(sf.zRange[0] + o[2])} … ${fmt(sf.zRange[1] + o[2])}`),
         h('span', {}, 'Объектов / операций'), h('span', {}, `${sf.members.length} / ${sf.edits.length}`)),
       h('h3', {}, 'Действия'),
@@ -436,8 +442,8 @@ TOOLS.properties = () => {
     let area = 0; for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) area += pts[j][0] * pts[i][1] - pts[i][0] * pts[j][1];
     panel('Полилиния',
       h('div', { class: 'big' }, p.name),
-      h('div', { class: 'kv' }, h('span', {}, 'Вершин'), h('span', {}, p.points.length), h('span', {}, p.closed ? 'Периметр' : 'Длина'), h('span', {}, fmt(per) + ' м'),
-        p.closed ? [h('span', {}, 'Площадь'), h('span', {}, fmt(Math.abs(area / 2)) + ' м²')] : null),
+      h('div', { class: 'kv' }, h('span', {}, 'Вершин'), h('span', {}, p.points.length), h('span', {}, p.closed ? 'Периметр' : 'Длина'), h('span', {}, t('{0} м', fmt(per))),
+        p.closed ? [h('span', {}, 'Площадь'), h('span', {}, t('{0} м²', fmt(Math.abs(area / 2))))] : null),
       h('h3', {}, 'Вершины (мировые координаты)'),
       h('div', { class: 'list' }, h('table', { class: 't' }, pts.map((v, i) => h('tr', {}, h('td', {}, i + 1), h('td', {}, fmt(v[0], 3)), h('td', {}, fmt(v[1], 3)), h('td', {}, fmt(v[2], 3)))))),
       h('div', { class: 'row' }, h('button', { class: 'btn', onclick: () => rename('polyline', p) }, 'Переименовать')),
@@ -461,7 +467,7 @@ TOOLS.createSurface = () => {
   const st = S.createSurface ??= { kind: 'Tin' };
   const kindSel = sel(Object.entries(KIND_NAMES), st.kind);
   kindSel.onchange = () => { st.kind = kindSel.value; openTool('createSurface', true); };
-  const name = h('input', { type: 'text', value: st.name || KIND_NAMES[st.kind] });
+  const name = h('input', { type: 'text', value: st.name || t(KIND_NAMES[st.kind]) });
   const groupChecks = groups().map(g => ({ g, cb: h('input', { type: 'checkbox', checked: g.visible }) }));
   const lineChecks = polylines().map(p => ({ p, cb: h('input', { type: 'checkbox' }) }));
   const meshSel = sel((S.project?.meshes || []).map(m => [m.id, m.name]), null);
@@ -494,7 +500,7 @@ TOOLS.createSurface = () => {
         if (!members.length) throw new Error('Выберите хотя бы один объект');
         const options = { cellSize: +o.cell.value, idwPower: +o.power.value, idwNeighbours: +o.neigh.value, idwRadius: +o.radius.value, useClassification: o.useCls.checked, excludeNoise: true,
           breaklineStep: +o.step.value, retriangulateMesh: o.retri.checked, ground: { cell: +o.gCell.value, maxWindow: +o.gWin.value, slope: +o.gSlope.value, initialDh: 0.3, maxDh: 4, finalTolerance: +o.gTol.value } };
-        const r = await api.post('/api/surfaces', { name: name.value || KIND_NAMES[st.kind], kind: st.kind, members, options });
+        const r = await api.post('/api/surfaces', { name: name.value || t(KIND_NAMES[st.kind]), kind: st.kind, members, options });
         await refresh(r.project);
         msg('Поверхность построена', 'ok');
         select('surface', r.id);
@@ -511,8 +517,8 @@ TOOLS.editSurface = () => {
   sSel.onchange = () => { S.editSurface = sSel.value; openTool('editSurface'); };
   const nameOf = m => m.kind === 'PointGroup' ? findGroup(m.refId)?.name : m.kind === 'Breakline' ? polylines().find(p => p.id === m.refId)?.name : (S.project.meshes.find(x => x.id === m.refId)?.name);
   const kindOf = { PointGroup: 'облако', Breakline: 'линия', Mesh: 'модель' };
-  const addables = [...groups().filter(g => !sf.members.some(m => m.refId === g.id)).map(g => ['PointGroup:' + g.id, 'Облако: ' + g.name]),
-    ...polylines().filter(p => !sf.members.some(m => m.refId === p.id)).map(p => ['Breakline:' + p.id, 'Линия: ' + p.name])];
+  const addables = [...groups().filter(g => !sf.members.some(m => m.refId === g.id)).map(g => ['PointGroup:' + g.id, t('Облако: {0}', g.name)]),
+    ...polylines().filter(p => !sf.members.some(m => m.refId === p.id)).map(p => ['Breakline:' + p.id, t('Линия: {0}', p.name)])];
   const addSel = sel(addables, null);
   const polySel = () => sel(polyOptions(false), null);
   const cutSel = polySel(), trimSel = polySel(), delSel = polySel();
@@ -571,11 +577,11 @@ TOOLS.contours = () => {
 function volumeCard(title, r) {
   return h('div', { class: 'result' }, h('div', { class: 'title' }, title),
     h('div', { class: 'kv' },
-      h('span', {}, 'Выемка'), h('span', { class: 'cut big' }, fmt(r.cut) + ' м³'),
-      h('span', {}, 'Насыпь'), h('span', { class: 'fill big' }, fmt(r.fill) + ' м³'),
-      h('span', {}, 'Баланс (насыпь − выемка)'), h('span', {}, fmt(r.net) + ' м³'),
+      h('span', {}, 'Выемка'), h('span', { class: 'cut big' }, t('{0} м³', fmt(r.cut))),
+      h('span', {}, 'Насыпь'), h('span', { class: 'fill big' }, t('{0} м³', fmt(r.fill))),
+      h('span', {}, 'Баланс (насыпь − выемка)'), h('span', {}, t('{0} м³', fmt(r.net))),
       h('span', {}, 'Площадь выемки / насыпи'), h('span', {}, `${fmt(r.cutArea, 1)} / ${fmt(r.fillArea, 1)} м²`),
-      h('span', {}, 'Площадь расчёта'), h('span', {}, fmt(r.area, 1) + ' м²'),
+      h('span', {}, 'Площадь расчёта'), h('span', {}, t('{0} м²', fmt(r.area, 1))),
       r.baseElevation != null ? [h('span', {}, 'Отметка основания'), h('span', {}, fmt(r.baseElevation, 3))] : null,
       h('span', {}, 'dz мин / макс'), h('span', {}, `${fmt(r.minDz)} / ${fmt(r.maxDz)}`),
       h('span', {}, 'Метод'), h('span', {}, r.method)),
@@ -596,7 +602,7 @@ TOOLS.volumes = () => {
   const cell = num(st.cell ?? 0.5, 0.1); cell.onchange = () => st.cell = cell.value;
   const pickInfo = h('div', { class: 'note' }, st.point ? `Точка: ${toWorld(st.point).map(v => fmt(v, 3)).join('; ')}` : 'Точка не выбрана');
   panel('Вычисление объёмов',
-    tabs([['stockpile', 'Насыпь'], ['point', 'К точке'], ['elevation', 'К высоте'], ['surfaces', 'Между пов.']], st.type, t => { st.type = t; openTool('volumes', true); }),
+    tabs([['stockpile', 'Насыпь'], ['point', 'К точке'], ['elevation', 'К высоте'], ['surfaces', 'Между пов.']], st.type, k => { st.type = k; openTool('volumes', true); }),
     field(st.type === 'surfaces' ? 'Исходная (до)' : 'Поверхность', sSel),
     st.type === 'surfaces' ? [field('Конечная (после)', s2Sel), field('Ячейка сетки, м', cell)] : null,
     st.type === 'stockpile' ? field('Основание', base) : null,
@@ -610,7 +616,7 @@ TOOLS.volumes = () => {
         const body = { type: st.type, surfaceId: sSel.value, boundaryId: bSel.value || null, baseMode: base.value, elevation: +elev.value, cellSize: +cell.value, surface2Id: s2Sel.value };
         if (st.type === 'point') { if (!st.point) throw new Error('Выберите точку'); body.point = st.point; }
         const r = await api.post('/api/volumes', body);
-        S.volumes.unshift({ ...r, at: new Date().toLocaleTimeString('ru-RU') });
+        S.volumes.unshift({ ...r, at: new Date().toLocaleTimeString(locale()) });
         openTool('volumes', true);
       })
     }, 'Вычислить'),
@@ -619,10 +625,12 @@ TOOLS.volumes = () => {
 };
 
 function exportVolumesCsv() {
-  const rows = [['Расчёт', 'Время', 'Метод', 'Выемка, м3', 'Насыпь, м3', 'Баланс, м3', 'Площадь выемки, м2', 'Площадь насыпи, м2', 'Площадь, м2', 'Отметка основания']];
-  for (const v of S.volumes) { const r = v.result; rows.push([v.title, v.at, r.method, r.cut, r.fill, r.net, r.cutArea, r.fillArea, r.area, r.baseElevation ?? '']); }
-  const csv = '﻿' + rows.map(r => r.map(c => typeof c === 'number' ? c.toFixed(3).replace('.', ',') : `"${String(c).replace(/"/g, '""')}"`).join(';')).join('\r\n');
-  const a = h('a', { href: URL.createObjectURL(new Blob([csv], { type: 'text/csv' })), download: 'Объёмы.csv' });
+  const ru = lang() === 'ru', sep = ru ? ';' : ',';
+  const rows = [['Расчёт', 'Время', 'Метод', 'Выемка, м3', 'Насыпь, м3', 'Баланс, м3', 'Площадь выемки, м2', 'Площадь насыпи, м2', 'Площадь, м2', 'Отметка основания'].map(x => t(x))];
+  for (const v of S.volumes) { const r = v.result; rows.push([tr(v.title), v.at, tr(r.method), r.cut, r.fill, r.net, r.cutArea, r.fillArea, r.area, r.baseElevation ?? '']); }
+  const cell = c => typeof c === 'number' ? (ru ? c.toFixed(3).replace('.', ',') : c.toFixed(3)) : `"${String(c).replace(/"/g, '""')}"`;
+  const csv = '\ufeff' + rows.map(r => r.map(cell).join(sep)).join('\r\n');
+  const a = h('a', { href: URL.createObjectURL(new Blob([csv], { type: 'text/csv' })), download: t('Объёмы.csv') });
   document.body.append(a); a.click(); a.remove();
 }
 
@@ -681,8 +689,8 @@ function devStatsView(s) {
   return h('div', { class: 'result' }, h('div', { class: 'title' }, 'Статистика отклонений'),
     h('div', { class: 'kv' },
       h('span', {}, 'Точек на поверхности'), h('span', {}, fmtInt(s.count)), h('span', {}, 'Вне поверхности'), h('span', {}, fmtInt(s.outside)),
-      h('span', {}, 'Среднее'), h('span', {}, fmt(s.mean, 3) + ' м'), h('span', {}, 'СКО'), h('span', {}, fmt(s.std, 3) + ' м'),
-      h('span', {}, 'RMS'), h('span', {}, fmt(s.rms, 3) + ' м'), h('span', {}, 'Мин / макс'), h('span', {}, `${fmt(s.min)} / ${fmt(s.max)}`),
+      h('span', {}, 'Среднее'), h('span', {}, t('{0} м', fmt(s.mean, 3))), h('span', {}, 'СКО'), h('span', {}, t('{0} м', fmt(s.std, 3))),
+      h('span', {}, 'RMS'), h('span', {}, t('{0} м', fmt(s.rms, 3))), h('span', {}, 'Мин / макс'), h('span', {}, `${fmt(s.min)} / ${fmt(s.max)}`),
       h('span', {}, `В допуске ±${fmt(s.tolerance)}`), h('span', {}, fmt(s.withinTolerancePct, 1) + ' %')),
     h('div', { class: 'hist' }, s.histogram.map(v => h('div', { style: { height: (v / mx * 100) + '%' }, title: v }))),
     h('div', { class: 'ticks', style: { display: 'flex', justifyContent: 'space-between' } }, h('span', { class: 'note' }, fmt(s.histMin)), h('span', { class: 'note' }, fmt(s.histMin + s.histStep * s.histogram.length))));
@@ -717,7 +725,7 @@ TOOLS.compare = () => mapPanel('compare');
 TOOLS.newGroup = () => {
   const st = S.ng ??= { mode: 'selection' };
   const checks = groups().map(g => ({ g, cb: h('input', { type: 'checkbox', checked: g.visible }) }));
-  const name = h('input', { type: 'text', value: st.name || 'Новая группа' });
+  const name = h('input', { type: 'text', value: st.name || t('Новая группа') });
   const move = h('input', { type: 'checkbox', checked: st.move ?? true });
   const classSet = [...new Set(groups().flatMap(g => Object.keys(g.classes).map(Number)))].sort((a, b) => a - b);
   const classChecks = classSet.map(c => ({ c, cb: h('input', { type: 'checkbox' }) }));
@@ -921,9 +929,9 @@ function updateSectionFromUi() {
   const n = clipAxisVector(S.clipUi.sectionAxis);
   const c = [(b[0] + b[3]) / 2, (b[1] + b[4]) / 2, (b[2] + b[5]) / 2];
   const ext = Math.abs(n[0]) * (b[3] - b[0]) / 2 + Math.abs(n[1]) * (b[4] - b[1]) / 2 + Math.abs(n[2]) * (b[5] - b[2]) / 2;
-  const t = (S.clipUi.sectionPos - 0.5) * 2 * ext;
+  const off = (S.clipUi.sectionPos - 0.5) * 2 * ext;
   S.clip.sectionNormal = n;
-  S.clip.sectionOrigin = [c[0] + n[0] * t, c[1] + n[1] * t, c[2] + n[2] * t];
+  S.clip.sectionOrigin = [c[0] + n[0] * off, c[1] + n[1] * off, c[2] + n[2] * off];
 }
 
 TOOLS.clip = () => {
@@ -984,7 +992,7 @@ function resetClip() {
 function updateClipButton() {
   const active = S.clip.enabled && (S.clip.boxEnabled || S.clip.planeEnabled || S.clip.sectionEnabled);
   $('btnClipToggle').classList.toggle('active', active);
-  $('btnClipToggle').textContent = S.clip.enabled ? '✂ Обрезка' : '✂ Обрезка (выкл)';
+  $('btnClipToggle').textContent = t(S.clip.enabled ? '✂ Обрезка' : '✂ Обрезка (выкл)');
 }
 
 TOOLS.help = () => panel('О программе',
@@ -1012,7 +1020,7 @@ function setMode(mode) {
   overlay.classList.toggle('capture', mode === 'lasso');
   const hint = $('hint');
   const text = { lasso: 'Лассо: обведите точки (Shift — добавить, Ctrl — вычесть), Esc — выход', draw: 'Полигон: щелчки — вершины, двойной щелчок/Enter — завершить, Backspace — отменить вершину', pick: S.pickHint || 'Щёлкните точку в сцене' }[mode];
-  hint.textContent = text || '';
+  hint.textContent = tr(text || '');
   hint.classList.toggle('hidden', !text);
   if (mode !== 'pick') { S.pickCallback = null; S.pickHint = null; }
   viewer.controls.enabled = mode !== 'lasso';
@@ -1111,7 +1119,7 @@ async function finishDraw() {
   const pts = S.draft.filter((p, i, a) => i === 0 || Math.hypot(p[0] - a[i - 1][0], p[1] - a[i - 1][1]) > 1e-3);
   if (pts.length < 3) { msg('Нужно минимум 3 вершины', 'err'); return; }
   setMode(null);
-  const name = await prompt('Новый полигон', 'Имя границы:', `Граница ${polylines().length + 1}`);
+  const name = await prompt('Новый полигон', 'Имя границы:', t('Граница {0}', polylines().length + 1));
   if (!name) { viewer.setDraft(null); return; }
   await run('Сохранение…', async () => {
     const r = await api.post('/api/polylines', { name, points: pts, closed: true });
@@ -1128,7 +1136,7 @@ canvas.addEventListener('pointermove', e => {
   hoverT = now;
   const p = viewer.pick(e.clientX, e.clientY, { includePoints: false, clipTest: clipTestFn() });
   if (p && p.kind === 'surface') { const w = toWorld(p.point); $('stCoords').textContent = `X ${fmt(w[0], 3)}   Y ${fmt(w[1], 3)}   Z ${fmt(w[2], 3)}`; }
-  else if (p) { const w = toWorld(p.point); $('stCoords').textContent = `X ${fmt(w[0], 2)}   Y ${fmt(w[1], 2)}   (на плоскости)`; }
+  else if (p) { const w = toWorld(p.point); $('stCoords').textContent = t('X {0}   Y {1}   (на плоскости)', fmt(w[0], 2), fmt(w[1], 2)); }
   if (S.mode === 'draw' && S.draft.length && p) viewer.setDraft([...S.draft, p.point]);
 });
 
@@ -1140,7 +1148,7 @@ async function importDialog(files) {
   const stride = num(1, 1, { min: 1 });
   const yUp = h('input', { type: 'checkbox' });
   const fileInfo = h('div', { class: 'note' }, files ? [...files].map(f => f.name).join(', ') : 'Файлы не выбраны');
-  const input = h('input', { type: 'file', multiple: true, accept: '.las,.laz,.xyz,.txt,.csv,.pts,.ply,.obj,.xml,.landxml', onchange: e => { files = e.target.files; fileInfo.textContent = [...files].map(f => `${f.name} (${(f.size / 1048576).toFixed(1)} МБ)`).join(', '); } });
+  const input = h('input', { type: 'file', multiple: true, accept: '.las,.laz,.xyz,.txt,.csv,.pts,.ply,.obj,.xml,.landxml', onchange: e => { files = e.target.files; fileInfo.textContent = [...files].map(f => t('{0} ({1} МБ)', f.name, (f.size / 1048576).toFixed(1))).join(', '); } });
   const pathIn = h('input', { type: 'text', placeholder: 'или полный путь к файлу на этом компьютере', style: { width: '100%' } });
   const body = h('div', {},
     h('div', { class: 'row' }, input), fileInfo, h('div', { class: 'row' }, pathIn),
@@ -1157,8 +1165,8 @@ async function importDialog(files) {
     else throw new Error('Выберите файл');
     S.fitted = false;
     await refresh(res.project);
-    const info = res.results.map(x => `${x.file.split(/[\\/]/).pop()}: ${x.points ? fmtInt(x.points) + ' точек' : ''}${x.triangles ? ' ' + fmtInt(x.triangles) + ' треуг.' : ''}`).join('; ');
-    msg('Импортировано — ' + info, 'ok');
+    const info = res.results.map(x => `${x.file.split(/[\\/]/).pop()}: ` + [x.points ? t('{0} точек', fmtInt(x.points)) : '', x.triangles ? t('{0} треуг.', fmtInt(x.triangles)) : ''].filter(Boolean).join(', ')).join('; ');
+    msg(t('Импортировано — {0}', info), 'ok');
   });
 }
 
@@ -1221,6 +1229,7 @@ const MENUS = [
 
 function buildMenus() {
   const nav = $('menus');
+  nav.innerHTML = '';
   for (const [title, items] of MENUS) {
     const m = h('div', { class: 'menu' }, h('div', { class: 'menu-title' }, title),
       h('div', { class: 'menu-items' }, items.map(it => it === '-' ? h('div', { class: 'menu-sep' }) : it.head ? h('div', { class: 'menu-head' }, it.head)
@@ -1229,8 +1238,8 @@ function buildMenus() {
     m.addEventListener('mouseenter', () => { if (document.querySelector('.menu.open') && !m.classList.contains('open')) { closeMenus(); m.classList.add('open'); } });
     nav.append(m);
   }
-  document.addEventListener('click', closeMenus);
 }
+document.addEventListener('click', () => closeMenus());
 const closeMenus = () => document.querySelectorAll('.menu.open').forEach(m => m.classList.remove('open'));
 
 function toggleOrtho() { viewer.setOrtho(!viewer.isOrtho); $('btnOrtho').classList.toggle('active', viewer.isOrtho); }
@@ -1279,7 +1288,32 @@ document.addEventListener('keydown', async e => {
   }
 });
 
+// ------------------------------------------------------------------ language
+const DOC_TITLE = document.title;
+function buildLangSwitch() {
+  const el = $('langSwitch');
+  el.innerHTML = '';
+  for (const [code, label, title] of LANGS)
+    el.append(h('button', { class: code === lang() ? 'active' : '', title, onclick: () => switchLang(code) }, label));
+}
+function applyLanguage() {
+  document.title = tr(DOC_TITLE);
+  for (const id of ['toolbar', 'busy', 'dropzone', 'compass']) translateStatic($(id));
+  buildMenus();
+  buildLangSwitch();
+  updateClipButton();
+  msg('');
+  if (S.mode) { const m = S.mode; S.mode = null; setMode(m); }
+}
+async function switchLang(code) {
+  if (code === lang()) return;
+  await setLang(code);
+  applyLanguage();
+  if (S.project) await refresh(await api.get('/api/project'));
+  else openTool(S.tool || 'welcome', true);
+}
+
 // ------------------------------------------------------------------ start
-buildMenus();
+applyLanguage();
 openTool('welcome');
 refresh().then(updateClipButton).catch(e => msg(e.message, 'err'));

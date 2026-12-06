@@ -47,7 +47,7 @@ public static class Endpoints
 
         api.MapPost("/import", async (HttpRequest http, ProjectService ps) =>
         {
-            if (!http.HasFormContentType) return Results.BadRequest(new { error = "Ожидается multipart/form-data" });
+            if (!http.HasFormContentType) return Results.BadRequest(new { error = Loc.T("Ожидается multipart/form-data") });
             var form = await http.ReadFormAsync();
             var opt = new ImportOptions
             {
@@ -63,7 +63,7 @@ public static class Endpoints
                 try
                 {
                     var s = await ps.Run(p => p.Import(tmp, opt, f.FileName));
-                    results.Add(new { file = f.FileName, s.Groups, s.Surfaces, s.Points, s.Triangles, s.Info });
+                    results.Add(new { file = f.FileName, s.Groups, s.Surfaces, s.Points, s.Triangles, Info = Loc.T(s.Info) });
                 }
                 finally { try { File.Delete(tmp); } catch { } }
             }
@@ -72,9 +72,9 @@ public static class Endpoints
 
         api.MapPost("/import-path", (ImportPathRequest req, ProjectService ps) => ps.Run(p =>
         {
-            if (!File.Exists(req.Path)) return Results.BadRequest(new { error = "Файл не найден: " + req.Path });
+            if (!File.Exists(req.Path)) return Results.BadRequest(new { error = Loc.F("Файл не найден: {0}", req.Path) });
             var s = p.Import(req.Path, new ImportOptions { ColumnOrder = req.ColumnOrder, Stride = Math.Max(1, req.Stride), YUp = req.YUp });
-            return Results.Ok(new { results = new[] { new { file = req.Path, s.Groups, s.Surfaces, s.Points, s.Triangles, s.Info } }, project = ToDto(ps) });
+            return Results.Ok(new { results = new[] { new { file = req.Path, s.Groups, s.Surfaces, s.Points, s.Triangles, Info = Loc.T(s.Info) } }, project = ToDto(ps) });
         }));
 
         // ------------------------------------------------------------ point clouds
@@ -102,7 +102,7 @@ public static class Endpoints
         {
             var g = p.Group(id);
             if (p.Surfaces.Any(s => s.Members.Any(m => m.RefId == id)))
-                return Results.BadRequest(new { error = "Группа используется поверхностью — сначала удалите её из состава поверхности" });
+                return Results.BadRequest(new { error = Loc.T("Группа используется поверхностью — сначала удалите её из состава поверхности") });
             p.Groups.Remove(g); ps.InvalidateSelection(id);
             return Results.Ok(ToDto(ps));
         }));
@@ -155,7 +155,7 @@ public static class Endpoints
                 }
                 ps.InvalidateSelection(gid);
             }
-            if (parts.Count == 0) return Results.BadRequest(new { error = "Нет точек, удовлетворяющих условию" });
+            if (parts.Count == 0) return Results.BadRequest(new { error = Loc.T("Нет точек, удовлетворяющих условию") });
             var ng = new PointCloudGroup { Name = p.UniqueName(req.Name, p.Groups.Select(x => x.Name)), Cloud = PointCloud.Merge(parts) };
             p.Groups.Add(ng);
             return Results.Ok(new { id = ng.Id, count = moved, project = ToDto(ps) });
@@ -164,7 +164,7 @@ public static class Endpoints
         api.MapPost("/clouds/{id}/merge", (string id, MergeRequest req, ProjectService ps) => ps.Run(p =>
         {
             var src = p.Group(id); var dst = p.Group(req.IntoId);
-            if (src == dst) return Results.BadRequest(new { error = "Нельзя объединить группу с самой собой" });
+            if (src == dst) return Results.BadRequest(new { error = Loc.T("Нельзя объединить группу с самой собой") });
             dst.Replace(PointCloud.Merge([dst.Cloud, src.Cloud]));
             if (!p.Surfaces.Any(s => s.Members.Any(m => m.RefId == id))) p.Groups.Remove(src);
             ps.InvalidateSelection(id); ps.InvalidateSelection(dst.Id);
@@ -185,7 +185,7 @@ public static class Endpoints
                 _ => throw new ArgumentException("Неизвестный режим удаления")
             };
             if (req.Mode == "clipInside" && (req.Clip == null || !req.Clip.IsActive))
-                return Results.BadRequest(new { error = "Обрезка не активна" });
+                return Results.BadRequest(new { error = Loc.T("Обрезка не активна") });
             int n = remove.Count(b => b);
             if (n > 0)
             {
@@ -289,7 +289,7 @@ public static class Endpoints
                 }
                 default: ext = ".las"; LasWriter.Write(tmp, g.Cloud, p.Frame); break;
             }
-            return FileResult(tmp, Safe(g.Name) + ext);
+            return FileResult(tmp, Safe(Loc.T(g.Name)) + ext);
         }));
 
         // ------------------------------------------------------------ surfaces
@@ -297,7 +297,7 @@ public static class Endpoints
         {
             var s = new Surface { Name = p.UniqueName(req.Name, p.Surfaces.Select(x => x.Name)), Kind = req.Kind, Members = req.Members, Options = req.Options ?? new SurfaceOptions() };
             s.Rebuild(p);
-            if (s.Tin == null || s.Tin.TriangleCount == 0) return Results.BadRequest(new { error = "Поверхность получилась пустой — проверьте параметры" });
+            if (s.Tin == null || s.Tin.TriangleCount == 0) return Results.BadRequest(new { error = Loc.T("Поверхность получилась пустой — проверьте параметры") });
             p.Surfaces.Add(s);
             return Results.Ok(new { id = s.Id, project = ToDto(ps) });
         }));
@@ -315,7 +315,7 @@ public static class Endpoints
         api.MapPost("/surfaces/{id}/members/add", (string id, MemberRequest r, ProjectService ps) => ps.Run(p =>
         {
             var s = p.Surface(id);
-            if (s.Members.Any(m => m.RefId == r.RefId)) return Results.BadRequest(new { error = "Объект уже входит в поверхность" });
+            if (s.Members.Any(m => m.RefId == r.RefId)) return Results.BadRequest(new { error = Loc.T("Объект уже входит в поверхность") });
             s.Members.Add(new SurfaceMember { Kind = r.Kind, RefId = r.RefId });
             try { s.Rebuild(p); } catch { s.Members.RemoveAt(s.Members.Count - 1); throw; }
             return Results.Ok(ToDto(ps));
@@ -325,7 +325,7 @@ public static class Endpoints
         {
             var s = p.Surface(id);
             var m = s.Members.FirstOrDefault(x => x.RefId == r.RefId) ?? throw new KeyNotFoundException("Объект не входит в поверхность");
-            if (s.Members.Count == 1) return Results.BadRequest(new { error = "Нельзя удалить последний объект поверхности" });
+            if (s.Members.Count == 1) return Results.BadRequest(new { error = Loc.T("Нельзя удалить последний объект поверхности") });
             s.Members.Remove(m);
             s.Rebuild(p);
             return Results.Ok(ToDto(ps));
@@ -342,7 +342,7 @@ public static class Endpoints
         api.MapDelete("/surfaces/{id}/edits/{index:int}", (string id, int index, ProjectService ps) => ps.Run(p =>
         {
             var s = p.Surface(id);
-            if (index < 0 || index >= s.Edits.Count) return Results.BadRequest(new { error = "Нет такой операции" });
+            if (index < 0 || index >= s.Edits.Count) return Results.BadRequest(new { error = Loc.T("Нет такой операции") });
             s.Edits.RemoveAt(index);
             s.Rebuild(p);
             return Results.Ok(ToDto(ps));
@@ -378,7 +378,7 @@ public static class Endpoints
             var s = p.Surface(id);
             var tin = s.Tin ?? throw new InvalidOperationException("Поверхность не построена");
             var tmp = Path.Combine(Path.GetTempPath(), "ts-export-" + Guid.NewGuid().ToString("N"));
-            string name = Safe(s.Name);
+            string name = Safe(Loc.T(s.Name));
             switch (format)
             {
                 case "obj": ObjIO.WriteMesh(tmp, tin, p.Frame); return FileResult(tmp, name + ".obj");
@@ -400,14 +400,14 @@ public static class Endpoints
                         }
                     return FileResult(tmp, name + "_contours.dxf");
                 }
-                default: LandXmlIO.WriteSurface(tmp, s.Name, tin, p.Frame); return FileResult(tmp, name + ".xml");
+                default: LandXmlIO.WriteSurface(tmp, Loc.T(s.Name), tin, p.Frame); return FileResult(tmp, name + ".xml");
             }
         }));
 
         // ------------------------------------------------------------ polylines
         api.MapPost("/polylines", (PolylineRequest r, ProjectService ps) => ps.Run(p =>
         {
-            if (r.Points.Length < 2) return Results.BadRequest(new { error = "Нужно минимум 2 вершины" });
+            if (r.Points.Length < 2) return Results.BadRequest(new { error = Loc.T("Нужно минимум 2 вершины") });
             var o = p.Frame.Origin;
             var pl = new Polyline3D
             {
@@ -422,7 +422,7 @@ public static class Endpoints
         api.MapDelete("/polylines/{id}", (string id, ProjectService ps) => ps.Run(p =>
         {
             if (p.Surfaces.Any(s => s.Members.Any(m => m.RefId == id) || s.Edits.Any(e => e.PolylineId == id)))
-                return Results.BadRequest(new { error = "Полилиния используется поверхностью (состав или операция редактирования)" });
+                return Results.BadRequest(new { error = Loc.T("Полилиния используется поверхностью (состав или операция редактирования)") });
             p.Polylines.Remove(p.Polyline(id));
             return Results.Ok(ToDto(ps));
         }));
@@ -440,7 +440,7 @@ public static class Endpoints
             {
                 case "elevation":
                     res = VolumeCalculator.SurfaceToPlane(tin, PlaneZ.Horizontal(r.Elevation - oz), boundary);
-                    title = $"«{s.Name}» к отметке {r.Elevation:0.###}";
+                    title = Loc.F("«{0}» к отметке {1}", s.Name, r.Elevation.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture));
                     res.Description = "Выемка — материал выше отметки, насыпь — объём до отметки ниже поверхности";
                     break;
                 case "point":
@@ -448,7 +448,7 @@ public static class Endpoints
                     var pt = r.Point ?? throw new ArgumentException("Не задана точка");
                     double z = pt.Length > 2 ? pt[2] : tin.ZAt(pt[0], pt[1]);
                     res = VolumeCalculator.SurfaceToPlane(tin, PlaneZ.Horizontal(z), boundary);
-                    title = $"«{s.Name}» к точке (отметка {z + oz:0.###})";
+                    title = Loc.F("«{0}» к точке (отметка {1})", s.Name, (z + oz).ToString("0.###", System.Globalization.CultureInfo.InvariantCulture));
                     res.Description = "Горизонтальная плоскость через выбранную точку";
                     break;
                 }
@@ -457,15 +457,16 @@ public static class Endpoints
                     var s2 = p.Surface(r.Surface2Id ?? throw new ArgumentException("Не выбрана вторая поверхность"));
                     var (vr, dz, zf) = VolumeCalculator.SurfaceToSurface(tin, s2.Tin!, Math.Max(0.05, r.CellSize), boundary);
                     res = vr;
-                    title = $"«{s.Name}» → «{s2.Name}»";
+                    title = Loc.F("«{0}» → «{1}»", s.Name, s2.Name);
                     break;
                 }
                 default:
                     res = VolumeCalculator.Stockpile(tin, boundary, r.BaseMode);
-                    title = $"Насыпь «{s.Name}»" + (boundary != null ? $" в границе «{p.Polyline(r.BoundaryId!).Name}»" : "");
+                    title = boundary != null ? Loc.F("Насыпь «{0}» в границе «{1}»", s.Name, p.Polyline(r.BoundaryId!).Name) : Loc.F("Насыпь «{0}»", s.Name);
                     break;
             }
             if (res.BaseElevation != null) res.BaseElevation += oz;
+            res.Method = Loc.T(res.Method); res.Description = Loc.T(res.Description);
             return Results.Ok(new { title, result = res });
         }));
 
@@ -480,9 +481,10 @@ public static class Endpoints
                 var plane = PlaneZ.Horizontal(r.Elevation - p.Frame.Origin.Z);
                 (dz, z) = VolumeCalculator.SurfaceVsPlaneGrid(a.Tin!, plane, cell, boundary);
                 vol = Summarise(dz);
-                vol.Method = $"Сеточный (ячейка {cell:0.###} м)";
-                vol.Description = $"Проект: отметка {r.Elevation:0.###}; dz = проект − поверхность";
-                name = r.Name ?? $"Выемки/насыпи: {a.Name} ↔ {r.Elevation:0.##}";
+                var ci = System.Globalization.CultureInfo.InvariantCulture;
+                vol.Method = $"Сеточный (ячейка {cell.ToString("0.###", ci)} м)";
+                vol.Description = $"Проект: отметка {r.Elevation.ToString("0.###", ci)}; dz = проект − поверхность";
+                name = r.Name ?? $"Выемки/насыпи: {a.Name} ↔ {r.Elevation.ToString("0.##", ci)}";
             }
             else
             {
@@ -566,25 +568,32 @@ public static class Endpoints
         var p = ps.Project;
         var b = p.Bounds();
         return new ProjectDto(
-            p.Name,
+            Loc.T(p.Name),
             [p.Frame.Origin.X, p.Frame.Origin.Y, p.Frame.Origin.Z],
             p.Frame.HasOrigin,
             b.IsEmpty ? null : [b.MinX, b.MinY, b.MinZ, b.MaxX, b.MaxY, b.MaxZ],
-            p.Groups.Select(g => new GroupDto(g.Id, g.Name, g.Cloud.Count, g.Visible, g.Cloud.HasColor, g.Cloud.HasIntensity, g.Cloud.HasClassification,
+            p.Groups.Select(g => new GroupDto(g.Id, Loc.T(g.Name), g.Cloud.Count, g.Visible, g.Cloud.HasColor, g.Cloud.HasIntensity, g.Cloud.HasClassification,
                 PointCloudOps.ZRange(g.Cloud), PointCloudOps.ClassHistogram(g.Cloud), g.Version, g.Deviation != null, g.DeviationSurface,
-                ps.Selections.TryGetValue(g.Id, out var sel) ? sel.Count(x => x) : 0, g.Source)).ToList(),
+                ps.Selections.TryGetValue(g.Id, out var sel) ? sel.Count(x => x) : 0, Loc.T(g.Source))).ToList(),
             p.Surfaces.Select(s =>
             {
                 var t = s.Tin;
                 var (zmin, zmax) = t?.ZRange() ?? (0, 0);
-                return new SurfaceDto(s.Id, s.Name, s.Kind, s.Visible, t?.TriangleCount ?? 0, t?.VertexCount ?? 0, t?.Area2D() ?? 0, t?.Area3D() ?? 0,
+                return new SurfaceDto(s.Id, Loc.T(s.Name), s.Kind, s.Visible, t?.TriangleCount ?? 0, t?.VertexCount ?? 0, t?.Area2D() ?? 0, t?.Area3D() ?? 0,
                     [zmin, zmax], s.Members, s.Edits, s.Options, s.LastWarning);
             }).ToList(),
-            p.Polylines.Select(l => new PolylineDto(l.Id, l.Name, l.Closed, l.Visible, l.Points.Select(v => new[] { v.X, v.Y, v.Z }).ToArray())).ToList(),
-            p.Meshes.Select(m => (object)new { m.Id, m.Name, triangles = m.Tin.TriangleCount }).ToList(),
-            ps.Maps.Values.Select(m => new MapDto(m.Id, m.Name, m.Kind, m.Visible, m.Volume, m.Dz.Nx, m.Dz.Ny, m.Dz.Cell, m.Labels?.Count ?? 0)).ToList(),
-            LasClasses.Names.ToDictionary(k => k.Key, k => k.Value));
+            p.Polylines.Select(l => new PolylineDto(l.Id, Loc.T(l.Name), l.Closed, l.Visible, l.Points.Select(v => new[] { v.X, v.Y, v.Z }).ToArray())).ToList(),
+            p.Meshes.Select(m => (object)new { m.Id, Name = Loc.T(m.Name), triangles = m.Tin.TriangleCount }).ToList(),
+            ps.Maps.Values.Select(m => new MapDto(m.Id, Loc.T(m.Name), m.Kind, m.Visible, Localized(m.Volume), m.Dz.Nx, m.Dz.Ny, m.Dz.Cell, m.Labels?.Count ?? 0)).ToList(),
+            LasClasses.Names.ToDictionary(k => k.Key, k => Loc.T(k.Value)));
     }
+
+    /// <summary>Copy of a volume result with method/description in the request language.</summary>
+    private static VolumeResult Localized(VolumeResult v) => new()
+    {
+        Method = Loc.T(v.Method), Description = Loc.T(v.Description), Cut = v.Cut, Fill = v.Fill, CutArea = v.CutArea, FillArea = v.FillArea,
+        Area = v.Area, BaseElevation = v.BaseElevation, BasePlane = v.BasePlane, CellSize = v.CellSize, MinDz = v.MinDz, MaxDz = v.MaxDz
+    };
 
     private static int Align4(int v) => (v + 3) & ~3;
 

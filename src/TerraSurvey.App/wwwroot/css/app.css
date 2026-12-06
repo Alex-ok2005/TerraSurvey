@@ -24,6 +24,11 @@ button, select, input { font: inherit; color: inherit; }
 .menu-sep { height: 1px; background: var(--line); margin: 4px 0; }
 .menu-head { padding: 6px 16px 2px; color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .5px; }
 .project-name { margin-left: auto; color: var(--muted); }
+.lang-switch { display: flex; margin-left: 12px; border: 1px solid var(--line); border-radius: 5px; overflow: hidden; }
+.lang-switch button { background: transparent; border: 0; padding: 3px 9px; cursor: pointer; color: var(--muted); font-size: 12px; font-weight: 600; }
+.lang-switch button + button { border-left: 1px solid var(--line); }
+.lang-switch button.active { background: var(--accent); color: #1b1b1b; }
+.lang-switch button:not(.active):hover { color: var(--text); background: var(--bg3); }
 
 /* toolbar */
 .toolbar { height: 40px; display: flex; align-items: center; gap: 4px; padding: 0 8px; background: var(--bg2); border-bottom: 1px solid var(--line); overflow-x: auto; white-space: nowrap; }

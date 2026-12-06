@@ -48,15 +48,16 @@ builder.Services.AddSingleton<EmbeddedWebAssets>();
 
 var app = builder.Build();
 
-// errors → JSON {error}
+// request language (X-Lang header or ?lang=) + errors → JSON {error}, translated
 app.Use(async (ctx, next) =>
 {
+    Loc.SetLang(ctx.Request.Headers["X-Lang"].FirstOrDefault() ?? ctx.Request.Query["lang"].FirstOrDefault());
     try { await next(); }
     catch (Exception e) when (!ctx.Response.HasStarted)
     {
         var inner = e is AggregateException ae ? ae.InnerException ?? e : e;
         ctx.Response.StatusCode = inner is KeyNotFoundException ? 404 : 400;
-        await ctx.Response.WriteAsJsonAsync(new { error = inner.Message });
+        await ctx.Response.WriteAsJsonAsync(new { error = Loc.T(inner.Message) });
         if (inner is not (ArgumentException or InvalidOperationException or KeyNotFoundException or InvalidDataException or NotSupportedException))
             Console.Error.WriteLine(inner);
     }
@@ -77,12 +78,13 @@ Endpoints.Map(app);
 await app.StartAsync();
 var url = $"http://127.0.0.1:{port}/";
 try { Console.Title = "TerraSurvey"; } catch { /* not a console window */ }
-Console.WriteLine($"TerraSurvey 1.0 запущен: {url}");
-Console.WriteLine("Интерфейс открывается в браузере. Не закрывайте это окно во время работы; выход — Ctrl+C или закрыть окно.");
+Console.WriteLine($"TerraSurvey 1.0: {url}");
+Console.WriteLine("Интерфейс открывается в браузере. Не закрывайте это окно во время работы; выход — Ctrl+C.");
+Console.WriteLine("The UI opens in your browser. Keep this window open while working; press Ctrl+C to exit.");
 if (openBrowser)
 {
     try { Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }); }
-    catch { Console.WriteLine("Не удалось открыть браузер — откройте адрес вручную."); }
+    catch { Console.WriteLine("Не удалось открыть браузер — откройте адрес вручную. / Could not open the browser — open the address manually."); }
 }
 await app.WaitForShutdownAsync();
 

@@ -5,7 +5,8 @@
 A desktop application for processing survey data: **surfaces and volumes** + **point clouds**.
 The core is written in C# (.NET 10) with no external dependencies. The user interface is a local web UI built on
 Three.js (WebGL) and served by an embedded Kestrel server. The application starts like a regular program and opens
-the browser window by itself. The UI language is Russian.
+the browser window by itself. The interface is bilingual — **English and Russian**, switched with the EN / RU buttons
+in the top-right corner (the choice is remembered).
 
 ![Demo project](docs/screenshots/demo.png)
 
@@ -52,8 +53,7 @@ World coordinates (e.g. UTM or local grids) are stored relative to the project o
 ### For end users — no .NET installation required
 The application ships as a single self-contained file `TerraSurvey.exe` (about 45 MB): the .NET runtime and the web UI
 are embedded, nothing needs to be installed on the target PC. Double-click it and the browser opens
-(`http://127.0.0.1:5178/`; if the port is busy, a free one is chosen). To get started: File → Open demo project
-(«Файл» → «Открыть демо-проект») — a synthetic site with two surveys (~0.9 million points): a building, trees,
+(`http://127.0.0.1:5178/`; if the port is busy, a free one is chosen). To get started: File → Open demo project — a synthetic site with two surveys (~0.9 million points): a building, trees,
 a stockpile of bulk material and noise; in the second survey part of the stockpile has been removed, a pit dug
 and a mound placed.
 
@@ -90,6 +90,9 @@ tests/TerraSurvey.Tests console test suite (no NuGet): accuracy of Delaunay, vol
 * A surface stores its **definition** (members, parameters, list of edits) and is rebuilt when its members or
   source clouds change — as in engineering packages.
 * The core does not depend on the UI: it can be used from an Avalonia/WPF application unchanged.
+* Localization is gettext-style: the Russian source text is the key and `wwwroot/i18n/en.json` holds the translations;
+  keys with `{0}` placeholders also work as patterns. The same dictionary is used by the browser UI and the server
+  (error messages, generated names). Adding a language means adding one JSON file and an entry in `LANGS` (`js/i18n.js`).
 
 ## Tests
 
