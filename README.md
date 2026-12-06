@@ -1,109 +1,114 @@
 # TerraSurvey
 
-Десктопное приложение для обработки данных съёмки: **поверхности и объёмы** + **облака точек**.
-Ядро написано на C# (.NET 10) без внешних зависимостей. Интерфейс — локальный веб-UI на Three.js (WebGL),
-который обслуживает встроенный сервер Kestrel. Приложение запускается как обычная программа и само
-открывает окно браузера.
+*English version. Русская версия: [README.ru.md](README.ru.md).*
 
-![Демо-проект](docs/screenshots/demo.png)
+A desktop application for processing survey data: **surfaces and volumes** + **point clouds**.
+The core is written in C# (.NET 10) with no external dependencies. The user interface is a local web UI built on
+Three.js (WebGL) and served by an embedded Kestrel server. The application starts like a regular program and opens
+the browser window by itself. The UI language is Russian.
 
-## Возможности
+![Demo project](docs/screenshots/demo.png)
 
-### Поверхности и объёмы
-| Функция | Реализация |
+## Features
+
+### Surfaces and volumes
+| Feature | Implementation |
 |---|---|
-| Создание поверхности по 3D-модели | импорт OBJ / PLY (с гранями) / LandXML → поверхность «По 3D-модели», опционально ретриангуляция 2.5D |
-| Обычная поверхность | TIN по Делоне (sweep-hull, O(n log n)) из групп облаков + структурные линии; прореживание по ячейке |
-| Интерполированная поверхность | регулярная сетка, IDW (степень, число соседей, радиус поиска) |
-| ЦММ (цифровая модель местности, DSM) | максимум в ячейке, заполнение мелких пропусков |
-| ЦМР (цифровая модель рельефа, DTM) | точки класса 2 или прогрессивный морфологический фильтр земли (Zhang, 2003) |
-| Добавление и удаление объектов | состав поверхности (облака, линии) с автоматическим перестроением |
-| Вырезка объектов | удаление треугольников в полигоне, опционально с заполнением дыры |
-| Обрезка, удаление, заполнение пустот | обрезка по границе; удаление длинных рёбер по краю и в полигоне; ear-clipping дыр с ограничением площади; история операций с отменой |
-| Контуры | горизонтали с утолщёнными и подписями, экспорт в DXF (3D-полилинии + TEXT) |
-| Объёмы: насыпь, к точке, к высоте | точный призматический метод (интеграл кусочно-линейной функции по треугольнику); основание склада — плоскость МНК / мин. / средняя отметка периметра |
-| Объёмы между поверхностями | сеточный метод с заданной ячейкой, в границе |
-| Карты выемок и насыпей | между поверхностями или к проектной отметке; легенда, допуск |
-| Сравнительные карты | поверхность↔поверхность с подписями dz по сетке; облако↔поверхность — отклонение каждой точки, статистика и гистограмма |
+| Surface from a 3D model | import OBJ / PLY (with faces) / LandXML → "From 3D model" surface, optional 2.5D re-triangulation |
+| Regular surface | Delaunay TIN (sweep-hull, O(n log n)) from point cloud groups + breaklines; grid thinning |
+| Interpolated surface | regular grid, IDW (power, number of neighbours, search radius) |
+| DSM (digital surface model) | maximum per cell, small gaps filled |
+| DTM (digital terrain model) | class 2 points or a progressive morphological ground filter (Zhang, 2003) |
+| Adding and removing objects | surface members (clouds, lines) with automatic rebuild |
+| Cutting out objects | removes triangles inside a polygon, optionally filling the hole |
+| Trimming, deleting, filling voids | trim to boundary; delete long edges along the border and inside a polygon; ear-clipping of holes with an area limit; edit history with undo |
+| Contours | contour lines with index contours and labels, DXF export (3D polylines + TEXT) |
+| Volumes: stockpile, to a point, to an elevation | exact prismoidal method (integral of a piecewise-linear function over each triangle); stockpile base — least-squares plane / minimum / mean perimeter elevation |
+| Volumes between surfaces | grid method with a given cell size, inside a boundary |
+| Cut/fill maps | between surfaces or against a design elevation; legend, tolerance |
+| Comparison maps | surface ↔ surface with dz labels on a grid; cloud ↔ surface — per-point deviation, statistics and histogram |
 
-### Облака точек
-| Функция | Реализация |
+### Point clouds
+| Feature | Implementation |
 |---|---|
-| Создание новой группы | из выделения (лассо), зоны обрезки, фильтра, классов или копией; перенос или копирование |
-| Добавление и удаление | импорт, объединение групп, удаление групп |
-| Очистка и сокращение | SOR (статистический фильтр выбросов), изолированные точки; воксельное прореживание, каждая N-я, случайное |
-| Удаление точек | лассо (Shift/Ctrl — добавить/вычесть), внутри/вне зоны, скрытые фильтром, по классам |
-| Цветовой режим и фильтрование | RGB, высота, интенсивность, классификация, номер отражения, по группе, отклонение; фильтр по классам, высоте, интенсивности, первым отражениям (на GPU) |
-| Плоскость обрезки, сечение, зона ограничения | бокс (с инверсией), плоскость по оси/взгляду, сечение заданной толщины с видом вдоль нормали |
-| Сброс и переключение обрезки | кнопки панели и клавиши C / R |
+| Creating a new group | from a lasso selection, clipping zone, filter, classes or as a copy; move or copy |
+| Adding and removing | import, merge groups, delete groups |
+| Cleaning and reduction | SOR (statistical outlier removal), isolated points; voxel thinning, every N-th point, random |
+| Deleting points | lasso (Shift/Ctrl to add/subtract), inside/outside the zone, hidden by the filter, by class |
+| Color mode and filtering | RGB, elevation, intensity, classification, return number, per group, deviation; filtering by class, elevation, intensity, first returns only (on the GPU) |
+| Clipping plane, section, limit box | box (with inversion), plane along an axis or the view direction, section of a given thickness with a view along its normal |
+| Resetting and toggling clipping | toolbar buttons and the C / R keys |
 
-### Форматы
-* **Импорт:** LAS 1.0–1.4 (форматы точек 0–10), **LAZ** (форматы 0–3 и 6–8, собственный декодер LASzip),
-  XYZ / CSV / TXT / PTS (автоопределение разделителя, десятичной запятой и порядка колонок, PNEZD/PENZD),
-  PLY (ASCII/бинарный, точки или сетка), OBJ, LandXML (TIN и CgPoints).
-* **Экспорт:** LAS 1.2, PLY, XYZ (облака); LandXML, OBJ, PLY, DXF 3DFACE (поверхности); DXF (горизонтали); CSV (объёмы); PNG (снимок экрана).
+### Formats
+* **Import:** LAS 1.0–1.4 (point formats 0–10), **LAZ** (formats 0–3 and 6–8, own LASzip decoder),
+  XYZ / CSV / TXT / PTS (auto-detection of the delimiter, decimal comma and column order, PNEZD/PENZD),
+  PLY (ASCII/binary, points or mesh), OBJ, LandXML (TIN and CgPoints).
+* **Export:** LAS 1.2, PLY, XYZ (clouds); LandXML, OBJ, PLY, DXF 3DFACE (surfaces); DXF (contours); CSV (volumes); PNG (screenshot).
 
-Мировые координаты (например, UTM/МСК) хранятся относительно начала проекта, поэтому float32 сохраняет миллиметровую точность.
+World coordinates (e.g. UTM or local grids) are stored relative to the project origin, so float32 keeps millimetre precision.
 
-## Запуск
+## Running
 
-### Для заказчика — без установки .NET
-Программа поставляется одним самодостаточным файлом `TerraSurvey.exe` (около 45 МБ): среда .NET и веб-интерфейс
-встроены внутрь, на целевом ПК ничего устанавливать не нужно. Двойной щелчок → открывается браузер
-(`http://127.0.0.1:5178/`, при занятом порте выбирается свободный). Для начала: «Файл» → «Открыть демо-проект» —
-синтетическая площадка из двух съёмок (~0,9 млн точек): здание, деревья, склад сыпучего материала, шум;
-во второй съёмке склад частично вывезен, вырыт котлован и отсыпан бугор.
+### For end users — no .NET installation required
+The application ships as a single self-contained file `TerraSurvey.exe` (about 45 MB): the .NET runtime and the web UI
+are embedded, nothing needs to be installed on the target PC. Double-click it and the browser opens
+(`http://127.0.0.1:5178/`; if the port is busy, a free one is chosen). To get started: File → Open demo project
+(«Файл» → «Открыть демо-проект») — a synthetic site with two surveys (~0.9 million points): a building, trees,
+a stockpile of bulk material and noise; in the second survey part of the stockpile has been removed, a pit dug
+and a mound placed.
 
-Готовые сборки:
-* **GitHub Actions** собирает `win-x64` и `linux-x64` при каждом пуше в `main` (вкладка Actions → последний запуск → Artifacts);
-  при создании тега `v*` (например `git tag v1.0.0 && git push --tags`) архивы публикуются в Releases.
-* **Локально:** `publish.cmd` (Windows) или `./publish.sh` → `publish/win-x64/TerraSurvey.exe`.
+Ready-made builds:
+* **GitHub Actions** builds `win-x64` and `linux-x64` on every push to `main` (Actions tab → latest run → Artifacts);
+  when a `v*` tag is pushed (for example `git tag v1.0.0 && git push --tags`), the archives are published to Releases.
+* **Locally:** `publish.cmd` (Windows) or `./publish.sh` → `publish/win-x64/TerraSurvey.exe`.
 
-Параметры: `--port 5200`, `--no-browser`, `--webroot <папка>` (отдавать UI из папки — для разработки интерфейса).
+Options: `--port 5200`, `--no-browser`, `--webroot <folder>` (serve the UI from a folder — for UI development).
 
-### Для разработки
-Нужен [.NET 10 SDK](https://dotnet.microsoft.com/download).
+### For development
+Requires the [.NET 10 SDK](https://dotnet.microsoft.com/download).
 
 ```bash
-dotnet run --project src/TerraSurvey.App -c Release      # или run.cmd / run.sh
-dotnet run --project src/TerraSurvey.App -- --webroot src/TerraSurvey.App/wwwroot   # правка UI без пересборки
+dotnet run --project src/TerraSurvey.App -c Release      # or run.cmd / run.sh
+dotnet run --project src/TerraSurvey.App -- --webroot src/TerraSurvey.App/wwwroot   # edit the UI without rebuilding
 ```
 
-## Архитектура
+## Architecture
 
 ```
-src/TerraSurvey.Core   ядро без зависимостей: геометрия, Делоне, TIN, растры, фильтр земли,
-                       контуры, объёмы, сравнение, облака (SoA), индексы, IO (LAS/LAZ/XYZ/PLY/OBJ/LandXML/DXF)
-src/TerraSurvey.App    хост Kestrel + REST/бинарный API + wwwroot (Three.js, ES-модули без сборки),
-                       встроенный в сборку как ресурсы → один самодостаточный exe
-tests/TerraSurvey.Tests консольный набор тестов (без NuGet): точность Делоне, объёмов, контуров, IO, LAZ, фильтров
+src/TerraSurvey.Core    dependency-free core: geometry, Delaunay, TIN, rasters, ground filter,
+                        contours, volumes, comparison, point clouds (SoA), spatial indexes,
+                        IO (LAS/LAZ/XYZ/PLY/OBJ/LandXML/DXF)
+src/TerraSurvey.App     Kestrel host + REST/binary API + wwwroot (Three.js, ES modules, no bundler),
+                        embedded into the assembly as resources → one self-contained exe
+tests/TerraSurvey.Tests console test suite (no NuGet): accuracy of Delaunay, volumes, contours, IO, LAZ, filters
 ```
 
-* Облака передаются в браузер бинарными буферами (float32 XYZ, uint8 RGB, uint16 интенсивность, классы)
-  и отображаются шейдером, в котором выполняются цветовые режимы, фильтры и обрезка — без пересылки данных.
-* Операции над точками (выделение лассо, удаление, группы) выполняются на сервере по матрице камеры и
-  тем же условиям обрезки и фильтрации, что и на экране.
-* Поверхность хранит **определение** (объекты, параметры, список правок) и перестраивается при изменении
-  состава или исходных облаков — как в инженерных пакетах.
-* Ядро не зависит от UI: его можно подключить к Avalonia/WPF-приложению без изменений.
+* Point clouds are sent to the browser as binary buffers (float32 XYZ, uint8 RGB, uint16 intensity, classes)
+  and drawn by a shader that applies color modes, filters and clipping without re-sending data.
+* Point operations (lasso selection, deletion, groups) run on the server using the camera matrix and
+  the same clipping and filter settings as on screen.
+* A surface stores its **definition** (members, parameters, list of edits) and is rebuilt when its members or
+  source clouds change — as in engineering packages.
+* The core does not depend on the UI: it can be used from an Avalonia/WPF application unchanged.
 
-## Тесты
+## Tests
 
 ```bash
 dotnet run --project tests/TerraSurvey.Tests -c Release
 ```
 
-Проверяются: свойство пустой окружности Делоне, объёмы (точное интегрирование, конус πr²h/3, сдвиг поверхностей),
-горизонтали, вырезка/заполнение, LAS/PLY/OBJ/LandXML/CSV, LAZ (побайтное совпадение с LAS для форматов 1/3/6/8,
-файлы созданы laspy + lazrs), фильтр земли и SOR на демо-данных, объёмы склада и между эпохами против аналитики.
+Covered: the Delaunay empty-circle property, volumes (exact integration, a cone vs. πr²h/3, shifted surfaces),
+contours, cut-out/fill, LAS/PLY/OBJ/LandXML/CSV, LAZ (byte-for-byte match with LAS for formats 1/3/6/8,
+files produced with laspy + lazrs), the ground filter and SOR on the demo data, stockpile and epoch-to-epoch
+volumes against analytic values.
 
-## Ограничения MVP
+## MVP limitations
 
-* Структурные линии вставляются в TIN как сгущённые точки (без строгих ограничений рёбер).
-* Облака загружаются в память целиком (комфортно до ~20–30 млн точек); для сотен миллионов нужен octree/LOD.
-* LAZ: не поддерживаются волновые формы и устаревшие элементы v1.
-* Проект не сохраняется в собственный файл — данные экспортируются в стандартные форматы.
+* Breaklines are inserted into the TIN as densified points (no hard edge constraints).
+* Point clouds are loaded fully into memory (comfortable up to ~20–30 million points); hundreds of millions would need an octree/LOD.
+* LAZ: waveform data and legacy v1 items are not supported.
+* There is no native project file — data is exported to standard formats.
 
-## Лицензии сторонних компонентов
+## Third-party licenses
 
-См. [NOTICE.md](NOTICE.md).
+See [NOTICE.md](NOTICE.md).
