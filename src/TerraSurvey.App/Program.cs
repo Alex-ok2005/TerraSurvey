@@ -1,4 +1,7 @@
 using System.Diagnostics;
+using System.Net;
+using System.Net.Sockets;
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Http.Features;
@@ -6,23 +9,31 @@ using TerraSurvey.App.Api;
 using TerraSurvey.App.Services;
 
 // TerraSurvey — desktop app: local Kestrel server + browser UI (Three.js).
-// Usage: TerraSurvey.App [--port 5178] [--no-browser]
-var port = 5178;
-bool openBrowser = true;
+// Ships as one self-contained executable: no .NET runtime and no loose files are required on the target PC.
+// Usage: TerraSurvey [--port 5178] [--no-browser] [--webroot <folder>]
+//   --webroot  serve the UI from a folder instead of the embedded copy (for UI development)
+Console.OutputEncoding = Encoding.UTF8;
+int port = 5178;
+bool portFixed = false, openBrowser = true;
+string? webRoot = null;
 for (int i = 0; i < args.Length; i++)
 {
-    if (args[i] == "--port" && i + 1 < args.Length && int.TryParse(args[i + 1], out var p)) port = p;
+    if (args[i] == "--port" && i + 1 < args.Length && int.TryParse(args[i + 1], out var p)) { port = p; portFixed = true; }
     if (args[i] == "--no-browser") openBrowser = false;
+    if (args[i] == "--webroot" && i + 1 < args.Length) webRoot = Path.GetFullPath(args[i + 1]);
 }
+if (!portFixed && !IsPortFree(port)) port = FreePort();
 
+var exeDir = Path.GetDirectoryName(Environment.ProcessPath) ?? AppContext.BaseDirectory;
 var builder = WebApplication.CreateBuilder(new WebApplicationOptions
 {
     Args = args,
-    ContentRootPath = AppContext.BaseDirectory,
-    WebRootPath = Path.Combine(AppContext.BaseDirectory, "wwwroot")
+    ContentRootPath = exeDir,
+    WebRootPath = webRoot ?? Path.Combine(exeDir, "wwwroot")
 });
+builder.Logging.ClearProviders();
+builder.Logging.AddSimpleConsole(o => o.SingleLine = true);
 builder.Logging.SetMinimumLevel(LogLevel.Warning);
-builder.Logging.AddFilter("Microsoft.Hosting.Lifetime", LogLevel.Information);
 builder.WebHost.UseUrls($"http://127.0.0.1:{port}");
 builder.WebHost.ConfigureKestrel(k => k.Limits.MaxRequestBodySize = null);
 builder.Services.Configure<FormOptions>(o => { o.MultipartBodyLengthLimit = long.MaxValue; o.ValueLengthLimit = int.MaxValue; });
@@ -33,6 +44,7 @@ builder.Services.ConfigureHttpJsonOptions(o =>
     o.SerializerOptions.Converters.Add(new JsonStringEnumConverter());
 });
 builder.Services.AddSingleton<ProjectService>();
+builder.Services.AddSingleton<EmbeddedWebAssets>();
 
 var app = builder.Build();
 
@@ -49,16 +61,42 @@ app.Use(async (ctx, next) =>
             Console.Error.WriteLine(inner);
     }
 });
-app.UseDefaultFiles();
-app.UseStaticFiles();
+
+if (webRoot != null)
+{
+    app.UseDefaultFiles();
+    app.UseStaticFiles();
+}
+else
+{
+    var assets = app.Services.GetRequiredService<EmbeddedWebAssets>();
+    app.Use(async (ctx, next) => { if (!await assets.TryServe(ctx)) await next(); });
+}
 Endpoints.Map(app);
 
 await app.StartAsync();
 var url = $"http://127.0.0.1:{port}/";
-Console.WriteLine($"TerraSurvey запущен: {url}  (Ctrl+C — выход)");
+try { Console.Title = "TerraSurvey"; } catch { /* not a console window */ }
+Console.WriteLine($"TerraSurvey 1.0 запущен: {url}");
+Console.WriteLine("Интерфейс открывается в браузере. Не закрывайте это окно во время работы; выход — Ctrl+C или закрыть окно.");
 if (openBrowser)
 {
     try { Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }); }
-    catch { Console.WriteLine("Откройте адрес в браузере вручную."); }
+    catch { Console.WriteLine("Не удалось открыть браузер — откройте адрес вручную."); }
 }
 await app.WaitForShutdownAsync();
+
+static bool IsPortFree(int p)
+{
+    try { var l = new TcpListener(IPAddress.Loopback, p); l.Start(); l.Stop(); return true; }
+    catch (SocketException) { return false; }
+}
+
+static int FreePort()
+{
+    var l = new TcpListener(IPAddress.Loopback, 0);
+    l.Start();
+    int p = ((IPEndPoint)l.LocalEndpoint).Port;
+    l.Stop();
+    return p;
+}

@@ -47,22 +47,26 @@
 
 ## Запуск
 
-Нужен [.NET 10 SDK](https://dotnet.microsoft.com/download) (для готовой сборки достаточно ASP.NET Core Runtime 10).
+### Для заказчика — без установки .NET
+Программа поставляется одним самодостаточным файлом `TerraSurvey.exe` (около 45 МБ): среда .NET и веб-интерфейс
+встроены внутрь, на целевом ПК ничего устанавливать не нужно. Двойной щелчок → открывается браузер
+(`http://127.0.0.1:5178/`, при занятом порте выбирается свободный). Для начала: «Файл» → «Открыть демо-проект» —
+синтетическая площадка из двух съёмок (~0,9 млн точек): здание, деревья, склад сыпучего материала, шум;
+во второй съёмке склад частично вывезен, вырыт котлован и отсыпан бугор.
+
+Готовые сборки:
+* **GitHub Actions** собирает `win-x64` и `linux-x64` при каждом пуше в `main` (вкладка Actions → последний запуск → Artifacts);
+  при создании тега `v*` (например `git tag v1.0.0 && git push --tags`) архивы публикуются в Releases.
+* **Локально:** `publish.cmd` (Windows) или `./publish.sh` → `publish/win-x64/TerraSurvey.exe`.
+
+Параметры: `--port 5200`, `--no-browser`, `--webroot <папка>` (отдавать UI из папки — для разработки интерфейса).
+
+### Для разработки
+Нужен [.NET 10 SDK](https://dotnet.microsoft.com/download).
 
 ```bash
-dotnet run --project src/TerraSurvey.App -c Release
-# или готовая сборка:
-dotnet TerraSurvey.dll            # Windows: run.cmd
-```
-
-Откроется браузер по адресу `http://127.0.0.1:5178/`. Параметры: `--port 5200`, `--no-browser`.
-В меню «Файл» → «Открыть демо-проект» — синтетическая площадка из двух съёмок (~0,9 млн точек):
-здание, деревья, склад сыпучего материала, шум; во второй съёмке склад частично вывезен, вырыт котлован и отсыпан бугор.
-
-Самодостаточный exe для Windows (без установленного .NET):
-
-```bash
-dotnet publish src/TerraSurvey.App -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -o publish/win-x64
+dotnet run --project src/TerraSurvey.App -c Release      # или run.cmd / run.sh
+dotnet run --project src/TerraSurvey.App -- --webroot src/TerraSurvey.App/wwwroot   # правка UI без пересборки
 ```
 
 ## Архитектура
@@ -70,7 +74,8 @@ dotnet publish src/TerraSurvey.App -c Release -r win-x64 --self-contained -p:Pub
 ```
 src/TerraSurvey.Core   ядро без зависимостей: геометрия, Делоне, TIN, растры, фильтр земли,
                        контуры, объёмы, сравнение, облака (SoA), индексы, IO (LAS/LAZ/XYZ/PLY/OBJ/LandXML/DXF)
-src/TerraSurvey.App    хост Kestrel + REST/бинарный API + wwwroot (Three.js, ES-модули без сборки)
+src/TerraSurvey.App    хост Kestrel + REST/бинарный API + wwwroot (Three.js, ES-модули без сборки),
+                       встроенный в сборку как ресурсы → один самодостаточный exe
 tests/TerraSurvey.Tests консольный набор тестов (без NuGet): точность Делоне, объёмов, контуров, IO, LAZ, фильтров
 ```
 

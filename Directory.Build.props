@@ -1,0 +1,6 @@
+<Project>
+  <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+    <!-- symbols inside the assemblies: the self-contained publish stays a single file -->
+    <DebugType>embedded</DebugType>
+  </PropertyGroup>
+</Project>

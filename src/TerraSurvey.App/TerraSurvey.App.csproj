@@ -8,9 +8,29 @@
     <RootNamespace>TerraSurvey.App</RootNamespace>
     <Version>1.0.0</Version>
     <Product>TerraSurvey</Product>
+    <Description>Поверхности, объёмы и облака точек</Description>
+    <ApplicationIcon>terrasurvey.ico</ApplicationIcon>
     <InvariantGlobalization>true</InvariantGlobalization>
     <ServerGarbageCollection>false</ServerGarbageCollection>
     <ConcurrentGarbageCollection>true</ConcurrentGarbageCollection>
+    <!-- the UI is embedded into the assembly (see below), no static web assets pipeline -->
+    <StaticWebAssetsEnabled>false</StaticWebAssetsEnabled>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+  </PropertyGroup>
+
+  <!--
+    Self-contained single-file publish: activated whenever a runtime identifier is given, e.g.
+      dotnet publish src/TerraSurvey.App -c Release -r win-x64 -o publish/win-x64
+    Result: one TerraSurvey.exe that runs on a PC without any .NET installed.
+  -->
+  <PropertyGroup Condition="'$(RuntimeIdentifier)' != ''">
+    <SelfContained>true</SelfContained>
+    <PublishSingleFile>true</PublishSingleFile>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <DebugType>embedded</DebugType>
+    <!-- no trimming: ASP.NET minimal APIs and System.Text.Json use reflection -->
+    <PublishTrimmed>false</PublishTrimmed>
   </PropertyGroup>
 
   <ItemGroup>
@@ -18,8 +38,10 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- copy the web UI next to the binaries so that build output and publish output both run as-is -->
-    <Content Update="wwwroot\**" CopyToOutputDirectory="PreserveNewest" />
+    <!-- web UI → embedded resources named "wwwroot/<relative path>", served by EmbeddedWebAssets -->
+    <Content Remove="wwwroot\**" />
+    <None Remove="wwwroot\**" />
+    <EmbeddedResource Include="wwwroot\**\*" LogicalName="wwwroot/%(RecursiveDir)%(Filename)%(Extension)" />
   </ItemGroup>
 
 </Project>
