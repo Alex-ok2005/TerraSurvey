@@ -3,5 +3,7 @@ rem Сборка самодостаточного TerraSurvey.exe (на целе
 cd /d "%~dp0"
 dotnet publish src\TerraSurvey.App -c Release -r win-x64 -o publish\win-x64 || exit /b 1
 copy /y docs\README-user.txt publish\win-x64\README.txt >nul
+copy /y LICENSE publish\win-x64\ >nul
+copy /y NOTICE.md publish\win-x64\ >nul
 echo.
 echo Готово: publish\win-x64\TerraSurvey.exe

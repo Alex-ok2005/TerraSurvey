@@ -109,6 +109,7 @@ volumes against analytic values.
 * LAZ: waveform data and legacy v1 items are not supported.
 * There is no native project file — data is exported to standard formats.
 
-## Third-party licenses
+## License
 
-See [NOTICE.md](NOTICE.md).
+TerraSurvey is released under the [MIT License](LICENSE).
+Third-party components and their licenses are listed in [NOTICE.md](NOTICE.md).

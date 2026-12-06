@@ -1,5 +1,8 @@
 # Third-party notices
 
+TerraSurvey itself is licensed under the MIT License (see `LICENSE`). It includes or is derived from
+the following third-party work, which remains under its own license.
+
 ## three.js
 `src/TerraSurvey.App/wwwroot/vendor/three/` — three.js r187 (three.module.js, three.core.js, OrbitControls.js).
 Copyright © 2010–2025 three.js authors. MIT License — see `vendor/three/LICENSE`.
